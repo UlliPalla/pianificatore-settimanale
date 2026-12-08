@@ -23,7 +23,7 @@ export interface Activity {
   source?: 'manual' | 'garmin' | 'agent';
 }
 
-export type ViewMode = 'week' | 'day' | 'month' | 'year' | 'stats';
+export type ViewMode = 'week' | 'day' | 'month' | 'year' | 'stats' | 'chat';
 
 export type DayAttachmentCategory = 'sonno' | 'stress' | 'salute' | 'lavoro' | 'generale';
 

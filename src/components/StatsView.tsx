@@ -1,5 +1,28 @@
 import React, { useState } from 'react';
-import { Download, FileSpreadsheet, CheckCircle2, Clock, Calendar, PieChart, Sparkles, Filter, Archive, Moon, Zap, Paperclip, FileText, LayoutGrid, CalendarDays, ArrowLeft } from 'lucide-react';
+import {
+  Download,
+  FileSpreadsheet,
+  CheckCircle2,
+  Clock,
+  Calendar,
+  PieChart,
+  Sparkles,
+  Filter,
+  Archive,
+  Moon,
+  Zap,
+  Paperclip,
+  FileText,
+  LayoutGrid,
+  CalendarDays,
+  ArrowLeft,
+  Heart,
+  BatteryCharging,
+  Activity as ActivityIcon,
+  Footprints,
+  TrendingUp,
+  Bot,
+} from 'lucide-react';
 import { Activity, Category, DailyLog, ViewMode } from '../types';
 import { calculateMinutes, exportToCSV, exportJSONFile } from '../utils/storage';
 import { formatDateISO, getWeekDays, ITALIAN_MONTHS } from '../utils/dateUtils';
@@ -107,6 +130,56 @@ export const StatsView: React.FC<StatsViewProps> = ({
   filteredDailyLogs.forEach(l => {
     totalFilesCount += l.attachments?.length || 0;
   });
+
+  // Garmin & Energy Analytics Series (sorted chronologically, last 14 days in filter)
+  const sortedLogs = [...filteredDailyLogs].sort((a, b) => a.date.localeCompare(b.date));
+  const chartLogs = sortedLogs.slice(-14);
+
+  const avgOf = (vals: number[]) =>
+    vals.length > 0 ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 : null;
+
+  const avgSleepScore = avgOf(
+    sortedLogs.map(l => l.garmin?.sleepScore).filter((v): v is number => typeof v === 'number')
+  );
+  const avgGarminStress = avgOf(
+    sortedLogs.map(l => l.garmin?.stressAvg).filter((v): v is number => typeof v === 'number')
+  );
+  const avgBodyBattery = avgOf(
+    sortedLogs.map(l => l.garmin?.bodyBatteryHigh).filter((v): v is number => typeof v === 'number')
+  );
+  const avgRestingHr = avgOf(
+    sortedLogs.map(l => l.garmin?.restingHr).filter((v): v is number => typeof v === 'number')
+  );
+  const avgHrv = avgOf(
+    sortedLogs.map(l => l.garmin?.hrvAvg).filter((v): v is number => typeof v === 'number')
+  );
+  const avgSteps = avgOf(
+    sortedLogs.map(l => l.garmin?.steps).filter((v): v is number => typeof v === 'number')
+  );
+
+  // Readiness / Energy composite index (0-100) from Sleep Score, Body Battery & inverse Stress
+  const readinessScore = (() => {
+    const parts: number[] = [];
+    if (avgSleepScore !== null) parts.push(avgSleepScore);
+    if (avgBodyBattery !== null) parts.push(avgBodyBattery);
+    if (avgGarminStress !== null) parts.push(Math.max(0, 100 - avgGarminStress));
+    if (parts.length === 0) return null;
+    return Math.round(parts.reduce((a, b) => a + b, 0) / parts.length);
+  })();
+
+  // Hours completed per day for the chart window
+  const completedHoursByDate: Record<string, number> = {};
+  filteredActivities
+    .filter(a => a.status === 'completed' && a.date)
+    .forEach(a => {
+      const d = a.date as string;
+      completedHoursByDate[d] = (completedHoursByDate[d] || 0) + calculateMinutes(a.startTime, a.endTime) / 60;
+    });
+
+  const shortDateLabel = (iso: string) => {
+    const [, m, d] = iso.split('-');
+    return `${d}/${m}`;
+  };
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -330,6 +403,277 @@ export const StatsView: React.FC<StatsViewProps> = ({
             <div className="text-[10px] text-slate-400 mt-0.5">pronti nello ZIP</div>
           </div>
         </div>
+      </div>
+
+      {/* Advanced Garmin Metrics & Visual Charts */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-indigo-600" />
+              <span>Analisi Garmin, Energie & Grafici</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Andamento giornaliero di sonno, Body Battery, stress, HRV e correlazione con le ore completate
+            </p>
+          </div>
+          {onSelectView && (
+            <button
+              type="button"
+              onClick={() => onSelectView('chat')}
+              className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer shrink-0"
+            >
+              <Bot className="w-3.5 h-3.5" />
+              <span>Chiedi al Coach AI</span>
+            </button>
+          )}
+        </div>
+
+        {/* 6 Garmin KPI Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          <div className="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3">
+            <div className="text-[10px] font-bold text-indigo-700 uppercase flex items-center gap-1">
+              <Sparkles className="w-3 h-3" />
+              <span>Prontezza</span>
+            </div>
+            <div className="text-xl font-black text-indigo-950 mt-1">
+              {readinessScore !== null ? `${readinessScore}/100` : '—'}
+            </div>
+            <div className="text-[10px] text-indigo-600/80">indice energia</div>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">
+              <Moon className="w-3 h-3 text-indigo-500" />
+              <span>Sleep Score</span>
+            </div>
+            <div className="text-xl font-black text-slate-900 mt-1">
+              {avgSleepScore !== null ? avgSleepScore : '—'}
+            </div>
+            <div className="text-[10px] text-slate-400">media / 100</div>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">
+              <BatteryCharging className="w-3 h-3 text-emerald-600" />
+              <span>Body Battery</span>
+            </div>
+            <div className="text-xl font-black text-emerald-700 mt-1">
+              {avgBodyBattery !== null ? avgBodyBattery : '—'}
+            </div>
+            <div className="text-[10px] text-slate-400">picco medio</div>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">
+              <Zap className="w-3 h-3 text-amber-500" />
+              <span>Stress Garmin</span>
+            </div>
+            <div className="text-xl font-black text-amber-700 mt-1">
+              {avgGarminStress !== null ? avgGarminStress : '—'}
+            </div>
+            <div className="text-[10px] text-slate-400">media / 100</div>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">
+              <ActivityIcon className="w-3 h-3 text-violet-500" />
+              <span>HRV / FC</span>
+            </div>
+            <div className="text-lg font-black text-violet-800 mt-1">
+              {avgHrv !== null ? `${avgHrv}ms` : '—'}
+              {avgRestingHr !== null && (
+                <span className="text-[11px] font-bold text-rose-600 ml-1">• {Math.round(avgRestingHr)}</span>
+              )}
+            </div>
+            <div className="text-[10px] text-slate-400">HRV e bpm riposo</div>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">
+              <Footprints className="w-3 h-3 text-sky-600" />
+              <span>Passi / Giorno</span>
+            </div>
+            <div className="text-xl font-black text-sky-800 mt-1">
+              {avgSteps !== null ? Math.round(avgSteps).toLocaleString('it-IT') : '—'}
+            </div>
+            <div className="text-[10px] text-slate-400">media giornaliera</div>
+          </div>
+        </div>
+
+        {chartLogs.length > 0 ? (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Chart 1: Ore di Sonno & Sleep Score */}
+            <div className="bg-slate-50/70 border border-slate-200 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                  <Moon className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Ore di Sonno & Sleep Score</span>
+                </span>
+                <span className="text-[10px] font-semibold text-slate-500">Target: 8h</span>
+              </div>
+              <div className="relative h-40 flex items-end gap-1.5 pt-4">
+                {/* 8h dashed target line */}
+                <div
+                  className="absolute left-0 right-0 border-t border-dashed border-indigo-300 pointer-events-none"
+                  style={{ bottom: `${(8 / 12) * 100}%` }}
+                />
+                {chartLogs.map(log => {
+                  const hrs = log.sleepHours || 0;
+                  const pct = Math.min(100, (hrs / 12) * 100);
+                  const score = log.garmin?.sleepScore;
+                  return (
+                    <div
+                      key={log.date}
+                      className="flex-1 flex flex-col items-center justify-end h-full group min-w-0"
+                      title={`${log.date}: ${hrs}h sonno${score !== undefined ? ` • Sleep Score ${score}/100` : ''}`}
+                    >
+                      {score !== undefined && (
+                        <span className="text-[9px] font-extrabold text-indigo-700 mb-0.5">{score}</span>
+                      )}
+                      <div className="w-full max-w-8 bg-indigo-100 rounded-t-lg overflow-hidden flex items-end h-28">
+                        <div
+                          className={`w-full rounded-t-lg transition-all ${
+                            hrs >= 7.5 ? 'bg-indigo-600' : hrs >= 6.5 ? 'bg-indigo-400' : 'bg-amber-400'
+                          }`}
+                          style={{ height: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="text-[9px] font-bold text-slate-600 mt-1">{hrs ? `${hrs.toFixed(1)}h` : '-'}</span>
+                      <span className="text-[9px] text-slate-400">{shortDateLabel(log.date)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Chart 2: Body Battery vs Stress Garmin */}
+            <div className="bg-slate-50/70 border border-slate-200 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                  <BatteryCharging className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Body Battery vs Stress (0-100)</span>
+                </span>
+                <div className="flex items-center gap-2 text-[10px] font-bold">
+                  <span className="text-emerald-600">● BB Max</span>
+                  <span className="text-amber-600">● Stress</span>
+                </div>
+              </div>
+              <div className="h-40 flex items-end gap-1.5 pt-2">
+                {chartLogs.map(log => {
+                  const bb = log.garmin?.bodyBatteryHigh ?? 0;
+                  const st = log.garmin?.stressAvg ?? 0;
+                  return (
+                    <div
+                      key={log.date}
+                      className="flex-1 flex flex-col items-center justify-end h-full min-w-0"
+                      title={`${log.date}: Body Battery max ${bb} • Stress medio ${st}`}
+                    >
+                      <div className="w-full flex items-end justify-center gap-0.5 h-28">
+                        <div
+                          className="w-2.5 sm:w-3 bg-emerald-500 rounded-t-md transition-all"
+                          style={{ height: `${Math.min(100, bb)}%` }}
+                        />
+                        <div
+                          className="w-2.5 sm:w-3 bg-amber-500 rounded-t-md transition-all"
+                          style={{ height: `${Math.min(100, st)}%` }}
+                        />
+                      </div>
+                      <span className="text-[9px] font-bold text-slate-600 mt-1">
+                        {bb || '-'}/{st || '-'}
+                      </span>
+                      <span className="text-[9px] text-slate-400">{shortDateLabel(log.date)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Chart 3: Fasi del Sonno (Profondo / REM / Leggero) */}
+            <div className="bg-slate-50/70 border border-slate-200 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-1">
+                <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                  <Heart className="w-3.5 h-3.5 text-purple-600" />
+                  <span>Fasi del Sonno (Garmin)</span>
+                </span>
+                <div className="flex items-center gap-2 text-[10px] font-bold">
+                  <span className="text-indigo-700">■ Prof.</span>
+                  <span className="text-purple-600">■ REM</span>
+                  <span className="text-sky-400">■ Legg.</span>
+                </div>
+              </div>
+              <div className="h-36 flex items-end gap-1.5 pt-2">
+                {chartLogs.map(log => {
+                  const deep = log.garmin?.sleepDeepMin || 0;
+                  const rem = log.garmin?.sleepRemMin || 0;
+                  const light = log.garmin?.sleepLightMin || 0;
+                  const tot = deep + rem + light;
+                  const scale = Math.min(100, (tot / 660) * 100);
+                  return (
+                    <div
+                      key={log.date}
+                      className="flex-1 flex flex-col items-center justify-end h-full min-w-0"
+                      title={`${log.date}: Profondo ${deep}m, REM ${rem}m, Leggero ${light}m`}
+                    >
+                      <div className="w-full max-w-8 h-24 flex flex-col justify-end">
+                        {tot > 0 ? (
+                          <div
+                            className="w-full flex flex-col rounded-t-lg overflow-hidden"
+                            style={{ height: `${scale}%` }}
+                          >
+                            <div className="bg-sky-400 w-full" style={{ height: `${(light / tot) * 100}%` }} />
+                            <div className="bg-purple-500 w-full" style={{ height: `${(rem / tot) * 100}%` }} />
+                            <div className="bg-indigo-700 w-full" style={{ height: `${(deep / tot) * 100}%` }} />
+                          </div>
+                        ) : (
+                          <div className="w-full h-1 bg-slate-200 rounded" />
+                        )}
+                      </div>
+                      <span className="text-[9px] text-slate-400 mt-1">{shortDateLabel(log.date)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Chart 4: Ore Completate per Giorno vs Passi */}
+            <div className="bg-slate-50/70 border border-slate-200 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Ore Completate per Giorno</span>
+                </span>
+                <span className="text-[10px] font-semibold text-slate-500">Calendario svolto</span>
+              </div>
+              <div className="h-36 flex items-end gap-1.5 pt-2">
+                {chartLogs.map(log => {
+                  const hrs = Math.round((completedHoursByDate[log.date] || 0) * 10) / 10;
+                  const pct = Math.min(100, (hrs / 10) * 100);
+                  return (
+                    <div
+                      key={log.date}
+                      className="flex-1 flex flex-col items-center justify-end h-full min-w-0"
+                      title={`${log.date}: ${hrs}h svolte nel calendario`}
+                    >
+                      <span className="text-[9px] font-bold text-blue-700 mb-0.5">{hrs > 0 ? `${hrs}h` : ''}</span>
+                      <div className="w-full max-w-8 bg-blue-100/70 rounded-t-lg overflow-hidden flex items-end h-24">
+                        <div
+                          className="w-full bg-blue-600 rounded-t-lg transition-all"
+                          style={{ height: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="text-[9px] text-slate-400 mt-1">{shortDateLabel(log.date)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-slate-400 text-center py-6 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+            Nessun dato Garmin o diario giornaliero trovato nel periodo selezionato.
+          </p>
+        )}
       </div>
 
       {/* Category Breakdown */}

@@ -55,6 +55,7 @@ import { SyncModal } from './components/SyncModal';
 import { CopyPasteToolbar } from './components/CopyPasteToolbar';
 import { DailyLogModal } from './components/DailyLogModal';
 import { ExportPeriodModal } from './components/ExportPeriodModal';
+import { AiCoachView } from './components/AiCoachView';
 
 const SYNC_TARGET_UID_KEY = 'planner_sync_target_uid';
 const SYNC_CODE_KEY = 'planner_sync_code';
@@ -882,6 +883,20 @@ export default function App() {
             onOpenFileBackupModal={() => setIsFileBackupModalOpen(true)}
             onOpenExportPeriodModal={() => setIsExportPeriodModalOpen(true)}
             onSelectView={setCurrentView}
+          />
+        )}
+
+        {/* View 6: Integrated Gemini AI Coach & Calendar Assistant */}
+        {currentView === 'chat' && (
+          <AiCoachView
+            activities={activities}
+            categories={categories}
+            dailyLogs={dailyLogs}
+            currentDate={currentDate}
+            onSaveActivity={handleSaveActivity}
+            onDeleteActivity={handleDeleteActivity}
+            onSaveDailyLog={handleSaveDailyLog}
+            onSaveCategories={handleSaveCategories}
           />
         )}
 

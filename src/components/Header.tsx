@@ -14,7 +14,8 @@ import {
   Archive,
   FileText,
   ChevronDown,
-  Wrench
+  Wrench,
+  Bot
 } from 'lucide-react';
 import { ViewMode } from '../types';
 
@@ -40,11 +41,12 @@ const VIEW_TABS: {
   icon: React.ComponentType<{ className?: string }>; 
   iconColor: string; 
 }[] = [
-  { id: 'week', label: 'Settimana', shortLabel: 'Settimana', icon: LayoutGrid, iconColor: 'text-blue-500' },
+  { id: 'week', label: 'Settimana', shortLabel: 'Sett.', icon: LayoutGrid, iconColor: 'text-blue-500' },
   { id: 'day', label: 'Giorno', shortLabel: 'Giorno', icon: Clock, iconColor: 'text-amber-500' },
   { id: 'month', label: 'Mese', shortLabel: 'Mese', icon: CalendarDays, iconColor: 'text-emerald-500' },
   { id: 'year', label: 'Anno', shortLabel: 'Anno', icon: Sparkles, iconColor: 'text-purple-500' },
-  { id: 'stats', label: 'Statistiche', shortLabel: 'Stats', icon: BarChart3, iconColor: 'text-indigo-500' }
+  { id: 'stats', label: 'Statistiche', shortLabel: 'Stats', icon: BarChart3, iconColor: 'text-indigo-500' },
+  { id: 'chat', label: 'Coach AI', shortLabel: 'AI', icon: Bot, iconColor: 'text-violet-600' }
 ];
 
 export const Header: React.FC<HeaderProps> = ({
@@ -232,13 +234,14 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="bg-slate-100/90 border-t border-slate-200/80 px-2 sm:px-6 lg:px-8 py-1.5 sm:py-2">
         <div className="max-w-7xl mx-auto flex items-center justify-center">
           <nav 
-            className="grid grid-cols-5 gap-1 sm:gap-2 w-full max-w-3xl"
+            className="grid grid-cols-6 gap-1 sm:gap-2 w-full max-w-4xl"
             aria-label="Modalità di visualizzazione del calendario"
           >
             {VIEW_TABS.map(tab => {
               const Icon = tab.icon;
               const isActive = currentView === tab.id;
               const isStats = tab.id === 'stats';
+              const isChat = tab.id === 'chat';
 
               return (
                 <button
@@ -247,9 +250,13 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={() => onSelectView(tab.id)}
                   className={`flex items-center justify-center gap-1 sm:gap-2 py-2 px-1 sm:px-3 rounded-xl text-xs font-extrabold transition-all duration-150 cursor-pointer ${
                     isActive
-                      ? isStats
+                      ? isChat
+                        ? 'bg-violet-600 text-white shadow-md ring-2 ring-violet-400/40 scale-[1.02]'
+                        : isStats
                         ? 'bg-indigo-600 text-white shadow-md ring-2 ring-indigo-400/40 scale-[1.02]'
                         : 'bg-slate-900 text-white shadow-md ring-2 ring-slate-800/30 scale-[1.02]'
+                      : isChat
+                      ? 'bg-violet-50 hover:bg-violet-100 text-violet-900 border border-violet-200 hover:border-violet-300 shadow-2xs'
                       : isStats
                       ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 hover:border-indigo-300 shadow-2xs'
                       : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 hover:text-slate-900 shadow-2xs'
