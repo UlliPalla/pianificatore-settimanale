@@ -382,7 +382,7 @@ ${JSON.stringify(recentLogs, null, 2)}`;
       }));
 
       let response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         contents: historyContents,
         config: {
           systemInstruction: buildSystemPrompt(),
@@ -515,7 +515,7 @@ ${JSON.stringify(recentLogs, null, 2)}`;
         });
 
         response = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
+          model: 'gemini-3.5-flash-lite',
           contents: historyContents,
           config: {
             systemInstruction: buildSystemPrompt(),
@@ -568,7 +568,7 @@ ${JSON.stringify(recentLogs, null, 2)}`;
                 Coach AI & Assistente Calendario
               </h2>
               <span className="px-2 py-0.5 text-[10px] font-bold bg-indigo-500/30 text-indigo-200 rounded-full border border-indigo-400/30">
-                Gemini 2.5
+                Gemini 3.5
               </span>
             </div>
             <p className="text-[11px] text-slate-300">
