@@ -102,8 +102,14 @@ def connect_garmin() -> Garmin:
 
     api = Garmin(email=email, password=password, is_cn=False, prompt_mfa=lambda: input("Codice MFA/2FA Garmin: ").strip())
     api.login()
-    tokenstore.mkdir(parents=True, exist_ok=True)
-    api.garth.dump(str(tokenstore))
+    try:
+        tokenstore.mkdir(parents=True, exist_ok=True)
+        if hasattr(api, "garth") and hasattr(api.garth, "dump"):
+            api.garth.dump(str(tokenstore))
+        elif hasattr(api, "client") and hasattr(api.client, "dump"):
+            api.client.dump(str(tokenstore))
+    except Exception:
+        pass
     return api
 
 
