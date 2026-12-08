@@ -33,6 +33,7 @@ jobs:
       - name: Run Garmin Sync Agent
         env:
           PLANNER_SYNC_CODE: ${{ secrets.PLANNER_SYNC_CODE }}
+          FIREBASE_REFRESH_TOKEN: ${{ secrets.FIREBASE_REFRESH_TOKEN }}
           GARMIN_EMAIL: ${{ secrets.GARMIN_EMAIL }}
           GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
         run: |

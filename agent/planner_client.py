@@ -156,8 +156,29 @@ class PlannerClient:
         }
 
     def _authenticate_anonymous(self) -> None:
+        refresh_token = (os.getenv("FIREBASE_REFRESH_TOKEN") or "").strip()
+        if refresh_token:
+            url = f"https://securetoken.googleapis.com/v1/token?key={self.api_key}"
+            resp = self._session.post(
+                url,
+                data={"grant_type": "refresh_token", "refresh_token": refresh_token},
+                timeout=20,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            self._id_token = data["id_token"]
+            if not self.target_uid and not self.sync_code and data.get("user_id"):
+                self.target_uid = str(data["user_id"])
+            return
+
         url = f"https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={self.api_key}"
         resp = self._session.post(url, json={"returnSecureToken": True}, timeout=20)
+        if resp.status_code == 400 and "ADMIN_ONLY_OPERATION" in resp.text:
+            raise RuntimeError(
+                "Autenticazione anonima disabilitata su Firebase (ADMIN_ONLY_OPERATION). "
+                "Abilita 'Anonymous' in Firebase Console -> Authentication -> Sign-in method, "
+                "oppure imposta il secret FIREBASE_REFRESH_TOKEN."
+            )
         resp.raise_for_status()
         self._id_token = resp.json()["idToken"]
 
