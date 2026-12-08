@@ -1,0 +1,14 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+!agent/.env.example
+agent/.env
+agent/.venv/
+agent/__pycache__/
+*.pyc
+

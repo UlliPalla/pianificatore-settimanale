@@ -1,0 +1,8 @@
+{
+  "name": "Pianificatore Settimanale",
+  "description": "Planner settimanale semplice e chiaro con categorie personalizzabili, salvataggio su file ed esportazione statistiche in CSV.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

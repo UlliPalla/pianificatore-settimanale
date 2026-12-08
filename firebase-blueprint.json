@@ -1,0 +1,58 @@
+{
+  "entities": {
+    "activity": {
+      "title": "Activity",
+      "description": "Attività programmata nella settimana con orari e categoria",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string" },
+        "title": { "type": "string" },
+        "day": { "type": "string" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "status": { "type": "string" },
+        "notes": { "type": "string" },
+        "recurring": { "type": "boolean" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "title", "day", "startTime", "endTime", "categoryId"]
+    },
+    "category": {
+      "title": "Category",
+      "description": "Categoria personalizzata creata dall'utente",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "color": { "type": "string" }
+      },
+      "required": ["id", "name", "color"]
+    },
+    "syncCode": {
+      "title": "SyncCode",
+      "description": "Codice per sincronizzare più dispositivi sullo stesso calendario",
+      "type": "object",
+      "properties": {
+        "targetUid": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["targetUid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/activity" },
+      "description": "Attività programmate dell'utente"
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/category" },
+      "description": "Categorie dell'utente"
+    },
+    "/syncCodes/{syncCode}": {
+      "schema": { "$ref": "#/entities/syncCode" },
+      "description": "Mappatura dei codici di sincronizzazione multi-dispositivo"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Allow users to read and write their activities and categories
+    match /users/{userId}/{allPaths=**} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Allow sync codes mapping so devices can pair together
+    match /syncCodes/{syncCode} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Connection test document
+    match /test/{docId} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}

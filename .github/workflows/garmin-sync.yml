@@ -1,0 +1,44 @@
+name: Garmin Connect Daily Sync
+
+on:
+  schedule:
+    # Ogni giorno alle 08:00 UTC (09:00 ora italiana invernale / 10:00 estiva)
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Numero di giorni da sincronizzare'
+        required: false
+        default: '3'
+      with_workouts:
+        description: 'Importa anche gli allenamenti Garmin nel calendario (true/false)'
+        required: false
+        default: 'true'
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r agent/requirements.txt
+
+      - name: Run Garmin Sync Agent
+        env:
+          PLANNER_SYNC_CODE: ${{ secrets.PLANNER_SYNC_CODE }}
+          GARMIN_EMAIL: ${{ secrets.GARMIN_EMAIL }}
+          GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+        run: |
+          DAYS="${{ github.event.inputs.days || '3' }}"
+          EXTRA=""
+          if [ "${{ github.event.inputs.with_workouts || 'true' }}" = "true" ]; then
+            EXTRA="--with-workouts"
+          fi
+          python agent/garmin_sync.py --days "$DAYS" $EXTRA
