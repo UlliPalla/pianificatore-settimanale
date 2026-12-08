@@ -238,18 +238,33 @@ class PlannerClient:
     def list_categories(self) -> List[Dict[str, Any]]:
         return self._list_collection(f"users/{self.target_uid}/categories")
 
-    def find_category_id(self, name_or_id: Optional[str], fallback: str = "cat-generale") -> str:
+    def find_category_id(self, name_or_id: Optional[str], fallback: str = "cat-personale") -> str:
         if not name_or_id:
             return fallback
-        cats = self.list_categories()
         low = name_or_id.strip().lower()
-        for c in cats:
-            if str(c.get("id", "")).lower() == low or str(c.get("name", "")).lower() == low:
-                return str(c["id"])
-        for c in cats:
-            if low in str(c.get("name", "")).lower():
-                return str(c["id"])
-        return name_or_id
+        if low.startswith("cat-"):
+            return name_or_id
+        defaults = {
+            "lavoro": "cat-lavoro",
+            "studio": "cat-studio",
+            "sport": "cat-sport",
+            "personale": "cat-personale",
+            "relax": "cat-relax",
+        }
+        try:
+            cats = self.list_categories()
+            for c in cats:
+                if str(c.get("id", "")).lower() == low or str(c.get("name", "")).lower() == low:
+                    return str(c["id"])
+            for c in cats:
+                if low in str(c.get("name", "")).lower():
+                    return str(c["id"])
+        except Exception:
+            pass
+        for k, v in defaults.items():
+            if k in low:
+                return v
+        return fallback
 
     # ------------------------------------------------------------------
     # Calendar Activities
