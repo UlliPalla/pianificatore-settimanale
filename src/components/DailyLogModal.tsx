@@ -19,10 +19,19 @@ import {
   Watch,
   Activity as ActivityIcon,
   BatteryCharging,
-  Footprints
+  Footprints,
+  RefreshCw,
+  KeyRound,
+  ExternalLink
 } from 'lucide-react';
 import { DailyLog, DayAttachment, DayAttachmentCategory, GarminMetrics, SleepQuality } from '../types';
 import { addDays, formatDateISO, parseDateISO } from '../utils/dateUtils';
+import {
+  getGarminSyncConfig,
+  saveGarminSyncConfig,
+  clearGarminSyncToken,
+  triggerGarminSyncForDate,
+} from '../utils/garminTrigger';
 
 interface DailyLogModalProps {
   isOpen: boolean;
@@ -85,6 +94,14 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
   const [isSavedFeedback, setIsSavedFeedback] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Garmin on-demand single-day sync state
+  const [garminSyncStatus, setGarminSyncStatus] = useState<'idle' | 'triggering' | 'waiting' | 'done' | 'error'>('idle');
+  const [garminSyncMsg, setGarminSyncMsg] = useState<string | null>(null);
+  const [showGhTokenSetup, setShowGhTokenSetup] = useState(false);
+  const [ghTokenInput, setGhTokenInput] = useState('');
+  const [hasGhToken, setHasGhToken] = useState<boolean>(() => Boolean(getGarminSyncConfig().token));
+  const lastSyncedAtRef = useRef<string | undefined>(undefined);
+
   useEffect(() => {
     if (effectiveLog) {
       setNote(effectiveLog.note || '');
@@ -94,6 +111,17 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
       setEnergyLevel(effectiveLog.energyLevel);
       setGarminMetrics(effectiveLog.garmin);
       setAttachments(effectiveLog.attachments || []);
+
+      // Detect when Firestore pushes freshly synced Garmin data while waiting
+      if (
+        garminSyncStatus === 'waiting' &&
+        effectiveLog.garmin?.syncedAt &&
+        effectiveLog.garmin.syncedAt !== lastSyncedAtRef.current
+      ) {
+        setGarminSyncStatus('done');
+        setGarminSyncMsg(`Dati Garmin aggiornati per il ${effectiveDateStr}!`);
+        lastSyncedAtRef.current = effectiveLog.garmin.syncedAt;
+      }
     } else {
       setNote('');
       setSleepHours(undefined);
@@ -105,6 +133,43 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     }
     setIsSavedFeedback(false);
   }, [effectiveLog, effectiveDateStr, isOpen]);
+
+  useEffect(() => {
+    // Reset sync feedback when switching day or reopening modal
+    setGarminSyncStatus('idle');
+    setGarminSyncMsg(null);
+    lastSyncedAtRef.current = effectiveLog?.garmin?.syncedAt;
+  }, [effectiveDateStr, isOpen]);
+
+  const handleRefreshFromGarmin = async () => {
+    setGarminSyncStatus('triggering');
+    setGarminSyncMsg(null);
+    lastSyncedAtRef.current = effectiveLog?.garmin?.syncedAt;
+
+    const result = await triggerGarminSyncForDate(effectiveDateStr, true);
+    if (result.ok) {
+      setGarminSyncStatus('waiting');
+      setGarminSyncMsg(`Sincronizzazione Garmin avviata per il ${effectiveDateStr}! I dati appariranno qui automaticamente tra ~25 secondi...`);
+      setShowGhTokenSetup(false);
+    } else {
+      setGarminSyncStatus('error');
+      setGarminSyncMsg(result.error || 'Impossibile avviare la sincronizzazione.');
+      if (result.needsToken) {
+        setShowGhTokenSetup(true);
+      }
+    }
+  };
+
+  const handleSaveGhToken = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ghTokenInput.trim()) return;
+    saveGarminSyncConfig(ghTokenInput.trim());
+    setHasGhToken(true);
+    setGhTokenInput('');
+    setShowGhTokenSetup(false);
+    setGarminSyncMsg(null);
+    setGarminSyncStatus('idle');
+  };
 
   if (!isOpen) return null;
 
@@ -253,6 +318,123 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
 
         {/* Modal Body */}
         <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+
+          {/* On-Demand Garmin Sync Bar for Selected Day */}
+          <div className="bg-sky-50/80 border border-sky-200 rounded-2xl p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-2xs shrink-0">
+                  <Watch className="w-4 h-4" />
+                </div>
+                <div>
+                  <span className="text-xs font-extrabold text-sky-950 block">
+                    Garmin Connect • {effectiveDateStr}
+                  </span>
+                  <span className="text-[10px] text-sky-700 font-medium">
+                    Aggiorna sonno, stress, Body Battery, HRV, passi e allenamenti di questo giorno
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleRefreshFromGarmin}
+                  disabled={garminSyncStatus === 'triggering' || garminSyncStatus === 'waiting'}
+                  className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white text-xs font-bold shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${garminSyncStatus === 'triggering' || garminSyncStatus === 'waiting' ? 'animate-spin' : ''}`} />
+                  <span>
+                    {garminSyncStatus === 'triggering'
+                      ? 'Invio...'
+                      : garminSyncStatus === 'waiting'
+                      ? 'Sincronizzazione...'
+                      : 'Aggiorna da Garmin'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowGhTokenSetup(prev => !prev)}
+                  className="p-1.5 rounded-xl bg-white hover:bg-sky-100 text-sky-700 border border-sky-200 transition-colors cursor-pointer"
+                  title="Configura token GitHub per l'aggiornamento con 1 click"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {garminSyncMsg && (
+              <div
+                className={`p-2.5 rounded-xl text-xs font-medium flex items-center gap-2 ${
+                  garminSyncStatus === 'done'
+                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                    : garminSyncStatus === 'error'
+                    ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                    : 'bg-white text-sky-900 border border-sky-200'
+                }`}
+              >
+                {garminSyncStatus === 'done' ? (
+                  <Check className="w-4 h-4 shrink-0 text-emerald-600" />
+                ) : garminSyncStatus === 'error' ? (
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                ) : (
+                  <RefreshCw className="w-3.5 h-3.5 shrink-0 text-sky-600 animate-spin" />
+                )}
+                <span>{garminSyncMsg}</span>
+              </div>
+            )}
+
+            {showGhTokenSetup && (
+              <div className="bg-white border border-sky-200 rounded-xl p-3 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    Per attivare l'aggiornamento con 1 click, crea una sola volta un{' '}
+                    <a
+                      href="https://github.com/settings/personal-access-tokens/new"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sky-700 font-bold underline inline-flex items-center gap-0.5"
+                    >
+                      GitHub Fine-Grained Token <ExternalLink className="w-3 h-3" />
+                    </a>{' '}
+                    selezionando solo il repo <strong>pianificatore-settimanale</strong> con permesso{' '}
+                    <strong>Actions: Read and write</strong>. Resta salvato solo nel tuo browser.
+                  </p>
+                  {hasGhToken && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearGarminSyncToken();
+                        setHasGhToken(false);
+                      }}
+                      className="text-[10px] font-bold text-rose-600 hover:underline shrink-0"
+                    >
+                      Rimuovi
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="password"
+                    value={ghTokenInput}
+                    onChange={e => setGhTokenInput(e.target.value)}
+                    placeholder={hasGhToken ? 'Token già salvato (incolla per sostituire)' : 'Incolla github_pat_...'}
+                    className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveGhToken as any}
+                    disabled={!ghTokenInput.trim()}
+                    className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold shrink-0 cursor-pointer"
+                  >
+                    Salva Token
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
           
           {/* Section 1: Note Giornaliere */}
           <div className="space-y-2">

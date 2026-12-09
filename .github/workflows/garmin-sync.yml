@@ -6,8 +6,12 @@ on:
     - cron: '0 8 * * *'
   workflow_dispatch:
     inputs:
+      date:
+        description: 'Data singola da sincronizzare (YYYY-MM-DD, opzionale)'
+        required: false
+        default: ''
       days:
-        description: 'Numero di giorni da sincronizzare'
+        description: 'Numero di giorni da sincronizzare (usato se date è vuoto)'
         required: false
         default: '3'
       with_workouts:
@@ -37,9 +41,14 @@ jobs:
           GARMIN_EMAIL: ${{ secrets.GARMIN_EMAIL }}
           GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
         run: |
+          TARGET_DATE="${{ github.event.inputs.date }}"
           DAYS="${{ github.event.inputs.days || '3' }}"
           EXTRA=""
           if [ "${{ github.event.inputs.with_workouts || 'true' }}" = "true" ]; then
             EXTRA="--with-workouts"
           fi
-          python agent/garmin_sync.py --days "$DAYS" $EXTRA
+          if [ -n "$TARGET_DATE" ]; then
+            python agent/garmin_sync.py --date "$TARGET_DATE" $EXTRA
+          else
+            python agent/garmin_sync.py --days "$DAYS" $EXTRA
+          fi
